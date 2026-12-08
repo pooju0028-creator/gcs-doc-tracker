@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบติดตามวันหมดอายุเอกสารพนักงานต่างด้าว (VISA / WORK PERMIT Employees - GCS)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: #f4f6f9;
+      color: #1e293b;
+    }
+    .excel-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+    }
+    .excel-table th, .excel-table td {
+      border: 1px solid #334155;
+      padding: 6px 8px;
+      white-space: nowrap;
+    }
+    .th-base {
+      background-color: #ffffff;
+      color: #0f172a;
+      font-weight: 700;
+      text-align: center;
+    }
+    .th-passport {
+      background-color: #92D050;
+      color: #000000;
+      font-weight: 700;
+      text-align: center;
+    }
+    .th-visa {
+      background-color: #00B0F0;
+      color: #000000;
+      font-weight: 700;
+      text-align: center;
+    }
+    .th-wp {
+      background-color: #FFC000;
+      color: #000000;
+      font-weight: 700;
+      text-align: center;
+    }
+    .sso-highlight {
+      background-color: #FCE4D6 !important;
+    }
+    .sticky-col-1 {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      background-color: inherit;
+    }
+    .sticky-col-2 {
+      position: sticky;
+      left: 52px;
+      z-index: 10;
+      background-color: inherit;
+    }
+    .sticky-col-3 {
+      position: sticky;
+      left: 124px;
+      z-index: 10;
+      background-color: inherit;
+      box-shadow: 2px 0 5px -2px rgba(0,0,0,0.12);
+    }
+    thead th.sticky-col-1, thead th.sticky-col-2, thead th.sticky-col-3 {
+      z-index: 20;
+    }
+    @media print {
+      @page {
+        size: landscape;
+        margin: 8mm;
+      }
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #fff;
+      }
+      .table-wrapper {
+        overflow: visible !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .excel-table {
+        font-size: 9px;
+      }
+      .excel-table th, .excel-table td {
+        padding: 3px 4px;
+      }
+      .sticky-col-1, .sticky-col-2, .sticky-col-3 {
+        position: static !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white shadow-md no-print">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-slate-950 text-lg shadow">
+          GCS
+        </div>
+        <div>
+          <h1 class="text-lg md:text-xl font-bold leading-tight">ระบบติดตามวันหมดอายุเอกสารพนักงานต่างด้าว (GCS)</h1>
+          <p class="text-xs text-slate-300">VISA / WORK PERMIT Employees Tracking &amp; Alert System • อัปเดตข้อมูลล่าสุด 60 รายการ</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Threshold Selector -->
+        <div class="flex items-center gap-1.5 bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 text-sm">
+          <span class="text-slate-300">แจ้งเตือนล่วงหน้า:</span>
+          <select id="thresholdSelect" class="bg-slate-900 text-amber-400 font-bold rounded px-2 py-0.5 border border-slate-600 focus:outline-none">
+            <option value="30">30 วัน</option>
+            <option value="60">60 วัน</option>
+            <option value="90" selected>90 วัน</option>
+            <option value="120">120 วัน</option>
+          </select>
+        </div>
+
+        <!-- Notification Bell -->
+        <button id="notifBtn" onclick="toggleNotifModal()" class="relative bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-2 text-sm font-medium transition">
+          <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+          </svg>
+          <span>รายการแจ้งเตือน</span>
+          <span id="notifBadge" class="bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+
+        <!-- Import Excel -->
+        <label class="cursor-pointer bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          <span>นำเข้า Excel</span>
+          <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelImport(event)" />
+        </label>
+
+        <!-- Export Excel -->
+        <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          <span>ส่งออก .xlsx</span>
+        </button>
+
+        <!-- Print -->
+        <button onclick="window.print()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+          <span>พิมพ์</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] w-full mx-auto px-4 py-4 flex-1 space-y-4">
+
+    <!-- Urgent Alert Banner -->
+    <div id="urgentBanner" class="hidden no-print bg-gradient-to-r from-red-50 via-amber-50 to-orange-50 border-l-4 border-red-600 rounded-lg p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <div class="p-2 bg-red-100 text-red-600 rounded-full shrink-0 mt-0.5">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="font-bold text-red-900 text-sm md:text-base" id="bannerTitle">แจ้งเตือนเอกสารหมดอายุ / ใกล้หมดอายุ</h2>
+          <p class="text-xs md:text-sm text-slate-700 mt-0.5" id="bannerDesc"></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="setStatusFilter('urgent')" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded-md shadow-sm transition">
+          ดูเฉพาะรายการเร่งด่วน
+        </button>
+        <button onclick="toggleNotifModal()" class="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-md transition">
+          ดูรายละเอียดทั้งหมด
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 no-print">
+      <div onclick="setStatusFilter('all')" id="card-all" class="cursor-pointer bg-white rounded-xl p-4 border-2 border-slate-800 shadow-sm hover:shadow transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">พนักงานทั้งหมด</span>
+          <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center font-bold">ALL</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="statTotal" class="text-2xl md:text-3xl font-extrabold text-slate-900">0</span>
+          <span class="text-xs text-slate-500">คน</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">คลิกเพื่อแสดงรายการทั้งหมด</p>
+      </div>
+
+      <div onclick="setStatusFilter('expired')" id="card-expired" class="cursor-pointer bg-white rounded-xl p-4 border border-red-200 shadow-sm hover:shadow transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-red-600">หมดอายุแล้ว</span>
+          <span class="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center font-bold">!</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="statExpired" class="text-2xl md:text-3xl font-extrabold text-red-600">0</span>
+          <span class="text-xs text-red-500">คน</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">ต้องเร่งดำเนินการต่ออายุทันที</p>
+      </div>
+
+      <div onclick="setStatusFilter('warning')" id="card-warning" class="cursor-pointer bg-white rounded-xl p-4 border border-amber-200 shadow-sm hover:shadow transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-600">ใกล้หมดอายุ (≤ <span id="cardThresholdLabel">90</span> วัน)</span>
+          <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center font-bold">⏳</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="statWarning" class="text-2xl md:text-3xl font-extrabold text-amber-600">0</span>
+          <span class="text-xs text-amber-600">คน</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">เตรียมเอกสารยื่นต่ออายุล่วงหน้า</p>
+      </div>
+
+      <div onclick="setStatusFilter('ok')" id="card-ok" class="cursor-pointer bg-white rounded-xl p-4 border border-emerald-200 shadow-sm hover:shadow transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">สถานะปกติ</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold">✓</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="statOk" class="text-2xl md:text-3xl font-extrabold text-emerald-600">0</span>
+          <span class="text-xs text-emerald-600">คน</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">เอกสารทุกฉบับยังไม่ถึงกำหนดเตือน</p>
+      </div>
+    </div>
+
+    <!-- Filter & Toolbar -->
+    <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+        <!-- Search -->
+        <div class="relative flex-1 min-w-[220px] max-w-md">
+          <input type="text" id="searchInput" oninput="renderTable()" placeholder="ค้นหารหัสพนักงาน, ชื่อ-สกุล, เลขพาสปอร์ต, วีซ่า, หมายเหตุ..." class="w-full pl-9 pr-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+        </div>
+
+        <!-- Department Filter -->
+        <select id="deptFilter" onchange="renderTable()" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="all">ทุกแผนก (ทั้งหมด)</option>
+          <option value="ฝ่ายผลิต 1">ฝ่ายผลิต 1</option>
+          <option value="ฝ่ายผลิต 2">ฝ่ายผลิต 2</option>
+          <option value="ฝ่ายซ่อมบำรุง">ฝ่ายซ่อมบำรุง</option>
+          <option value="ฝ่ายสโตร์">ฝ่ายสโตร์</option>
+          <option value="ฝ่ายจัดส่ง">ฝ่ายจัดส่ง</option>
+        </select>
+
+        <!-- Remarks / Resolution Filter -->
+        <select id="remarkFilter" onchange="renderTable()" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="all">ทุกกลุ่มมติ / MOU</option>
+          <option value="มติ 24/9/67">มติ 24/9/67</option>
+          <option value="มติ 2/12/67">มติ 2/12/67</option>
+          <option value="มติ 11/11/68">มติ 11/11/68</option>
+          <option value="MOU">กลุ่ม MOU</option>
+        </select>
+
+        <!-- Status Filter -->
+        <select id="statusFilter" onchange="renderTable()" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="all">สถานะเอกสาร: ทั้งหมด</option>
+          <option value="urgent">เฉพาะหมดอายุ + ใกล้หมดอายุ</option>
+          <option value="expired">หมดอายุแล้วเท่านั้น</option>
+          <option value="warning">ใกล้หมดอายุเท่านั้น</option>
+          <option value="ok">ปกติเท่านั้น</option>
+        </select>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="toggleCompactMode()" id="compactBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 transition">
+          มุมมอง: ตารางเต็มรูปแบบ
+        </button>
+        <button onclick="openEmployeeModal()" class="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow-sm transition">
+          <span>+ เพิ่มพนักงานใหม่</span>
+        </button>
+        <button onclick="resetToGCSDefault()" class="bg-white hover:bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition" title="รีเซ็ตกลับเป็นข้อมูลต้นฉบับ 60 คนจากไฟล์ GCS">
+          รีเซ็ตข้อมูล GCS (60 คน)
+        </button>
+      </div>
+    </div>
+
+    <!-- Reference Date Info Bar -->
+    <div class="flex flex-wrap items-center justify-between text-xs text-slate-600 px-1">
+      <div class="flex items-center gap-4">
+        <span>วันที่อ้างอิงปัจจุบัน: <strong id="todayDisplay" class="text-slate-900"></strong></span>
+        <span class="hidden sm:inline">|</span>
+        <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 bg-[#FCE4D6] border border-slate-400"></span> ช่องสีส้มอ่อน = รออัปเดตเลขประกันสังคม (SSO)</span>
+      </div>
+      <div>
+        แสดง <strong id="showingCount" class="text-slate-900">0</strong> จาก <strong id="totalCountText" class="text-slate-900">0</strong> รายการ
+      </div>
+    </div>
+
+    <!-- Main Excel-Style Table -->
+    <div class="table-wrapper bg-white rounded-xl border border-slate-400 shadow-sm overflow-x-auto">
+      <table class="excel-table" id="mainTable">
+        <thead>
+          <tr>
+            <th rowspan="2" class="th-base sticky-col-1 w-[52px]">(Total)</th>
+            <th rowspan="2" class="th-base sticky-col-2 w-[72px]">ID Code.</th>
+            <th rowspan="2" class="th-base sticky-col-3 min-w-[210px]">Name - Surname</th>
+            <th rowspan="2" class="th-base col-extra">Father Name</th>
+            <th rowspan="2" class="th-base">Nationality</th>
+            <th rowspan="2" class="th-base col-extra">Position</th>
+            <th rowspan="2" class="th-base">Department</th>
+            <th rowspan="2" class="th-base col-extra">SSO no.</th>
+            <th rowspan="2" class="th-base col-extra">TAX no.</th>
+            <th colspan="3" class="th-passport">PASSPORT</th>
+            <th colspan="3" class="th-visa">VISA</th>
+            <th colspan="3" class="th-wp">WORK PERMIT</th>
+            <th rowspan="2" class="th-base">Remarks</th>
+            <th rowspan="2" class="th-base no-print">จัดการ</th>
+          </tr>
+          <tr>
+            <th class="th-passport">Passport no.</th>
+            <th class="th-passport col-extra">Issue</th>
+            <th class="th-passport">Expiry</th>
+            <th class="th-visa">VISA no.</th>
+            <th class="th-visa col-extra">Issue</th>
+            <th class="th-visa">Expiry</th>
+            <th class="th-wp">Work Permit no.</th>
+            <th class="th-wp col-extra">Issue</th>
+            <th class="th-wp">Expiry</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody" class="bg-white divide-y divide-slate-300">
+          <!-- Rows injected via JS -->
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Notification Modal -->
+  <div id="notifModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-bold">!</span>
+          <div>
+            <h3 class="font-bold text-base">ศูนย์แจ้งเตือนวันหมดอายุเอกสาร (เรียงตามความเร่งด่วน)</h3>
+            <p class="text-xs text-slate-300">แสดงรายการเอกสารที่หมดอายุแล้ว หรือจะหมดอายุภายใน <span id="modalThresholdText">90</span> วัน</p>
+          </div>
+        </div>
+        <button onclick="toggleNotifModal()" class="text-slate-300 hover:text-white p-1">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="notifListContainer" class="p-4 overflow-y-auto space-y-2.5 flex-1 bg-slate-50">
+        <!-- Alert items -->
+      </div>
+      <div class="px-5 py-3 bg-white border-t border-slate-200 flex justify-end">
+        <button onclick="toggleNotifModal()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Employee Modal -->
+  <div id="empModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="empModalTitle" class="font-bold text-base">เพิ่มข้อมูลพนักงานใหม่</h3>
+        <button onclick="closeEmployeeModal()" class="text-slate-300 hover:text-white p-1">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="empForm" onsubmit="saveEmployee(event)" class="p-5 overflow-y-auto space-y-4 flex-1 text-sm">
+        <input type="hidden" id="editIndex" value="-1" />
+
+        <!-- Personal Info -->
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+          <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider">1. ข้อมูลพนักงาน</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ID Code. *</label>
+              <input type="text" id="f_idCode" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="เช่น 30096" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Name - Surname (ชื่อ-สกุล / ชื่อเล่น) *</label>
+              <input type="text" id="f_name" required class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="เช่น Mr.Aung Kyaw เอ" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Father Name (ชื่อบิดา)</label>
+              <input type="text" id="f_father" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="เช่น U AUNG" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nationality (สัญชาติ)</label>
+              <select id="f_nationality" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+                <option value="Myanmar">Myanmar</option>
+                <option value="Lao">Lao</option>
+                <option value="Cambodia">Cambodia</option>
+                <option value="Vietnam">Vietnam</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Department (แผนก)</label>
+              <select id="f_department" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+                <option value="ฝ่ายผลิต 1">ฝ่ายผลิต 1</option>
+                <option value="ฝ่ายผลิต 2">ฝ่ายผลิต 2</option>
+                <option value="ฝ่ายซ่อมบำรุง">ฝ่ายซ่อมบำรุง</option>
+                <option value="ฝ่ายสโตร์">ฝ่ายสโตร์</option>
+                <option value="ฝ่ายจัดส่ง">ฝ่ายจัดส่ง</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Position (ตำแหน่ง)</label>
+              <input type="text" id="f_position" value="Operation Worker" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">SSO no. (เลขประกันสังคม)</label>
+              <input type="text" id="f_ssoNo" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">TAX no. (เลขประจำตัวผู้เสียภาษี)</label>
+              <input type="text" id="f_taxNo" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Remarks (หมายเหตุ / มติ ครม.)</label>
+              <input type="text" id="f_remarks" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="เช่น มติ 24/9/67, มติ 2/12/67, MOU" />
+            </div>
+            <div class="flex items-center pt-4">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                <input type="checkbox" id="f_ssoHighlight" class="rounded border-slate-300 text-amber-600" />
+                <span>ไฮไลต์ช่อง SSO สีส้มอ่อน</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Passport -->
+        <div class="bg-lime-50/70 p-3.5 rounded-xl border border-lime-300 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-bold text-lime-900 text-xs uppercase tracking-wider">2. PASSPORT (หนังสือเดินทาง)</h4>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="extendExpiry('f_passportExpiry', 5)" class="bg-lime-600 hover:bg-lime-700 text-white text-xs px-2 py-0.5 rounded">+ ต่ออายุ 5 ปี</button>
+              <button type="button" onclick="extendExpiry('f_passportExpiry', 10)" class="bg-lime-700 hover:bg-lime-800 text-white text-xs px-2 py-0.5 rounded">+ ต่ออายุ 10 ปี</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Passport no.</label>
+              <input type="text" id="f_passportNo" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Issue (วันออกบัตร)</label>
+              <input type="date" id="f_passportIssue" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Expiry (วันหมดอายุ)</label>
+              <input type="date" id="f_passportExpiry" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Visa -->
+        <div class="bg-sky-50/70 p-3.5 rounded-xl border border-sky-300 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-bold text-sky-900 text-xs uppercase tracking-wider">3. VISA (วีซ่า)</h4>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="extendExpiry('f_visaExpiry', 1)" class="bg-sky-600 hover:bg-sky-700 text-white text-xs px-2 py-0.5 rounded">+ ต่ออายุ 1 ปี</button>
+              <button type="button" onclick="extendExpiry('f_visaExpiry', 2)" class="bg-sky-700 hover:bg-sky-800 text-white text-xs px-2 py-0.5 rounded">+ ต่ออายุ 2 ปี</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">VISA no.</label>
+              <input type="text" id="f_visaNo" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Issue (วันออกวีซ่า)</label>
+              <input type="date" id="f_visaIssue" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Expiry (วันหมดอายุ)</label>
+              <input type="date" id="f_visaExpiry" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Work Permit -->
+        <div class="bg-amber-50/70 p-3.5 rounded-xl border border-amber-300 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-bold text-amber-900 text-xs uppercase tracking-wider">4. WORK PERMIT (ใบอนุญาตทำงาน)</h4>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="extendExpiry('f_wpExpiry', 1)" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-2 py-0.5 rounded">+ ต่ออายุ 1 ปี</button>
+              <button type="button" onclick="extendExpiry('f_wpExpiry', 2)" class="bg-amber-700 hover:bg-amber-800 text-white text-xs px-2 py-0.5 rounded">+ ต่ออายุ 2 ปี</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Work Permit no.</label>
+              <input type="text" id="f_wpNo" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Issue (วันออกใบอนุญาต)</label>
+              <input type="date" id="f_wpIssue" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Expiry (วันหมดอายุ)</label>
+              <input type="date" id="f_wpExpiry" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEmployeeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gcs_foreign_employees_v2';
+    const DEFAULT_GCS_EMPLOYEES = [{"idCode": "30001", "name": "Mr.Khaing Htoo อะสอง", "father": "U SHWE", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6015901675052", "ssoHighlight": false, "taxNo": "0991026717100", "passportNo": "MI033369", "passportIssue": "2023-12-01", "passportExpiry": "2028-11-30", "visaNo": "DC92837/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011012016650", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30002", "name": "Mr.Myo min htikeสาม", "father": "U SOE WIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6015901675095", "ssoHighlight": false, "taxNo": "0991026717207", "passportNo": "CC8766008", "passportIssue": "2025-09-06", "passportExpiry": "2029-09-05", "visaNo": "DC92817/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971136981", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30003", "name": "Mr.Min min zaw หนุ่ย", "father": "U KHIN YI", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6015801225357", "ssoHighlight": false, "taxNo": "0991023627002", "passportNo": "MF907103", "passportIssue": "2022-06-06", "passportExpiry": "2027-06-05", "visaNo": "DC92804/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011012276791", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30004", "name": "Mr.Min lwin oo แมน", "father": "U HTAW", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6015801415156", "ssoHighlight": false, "taxNo": "0991026717487", "passportNo": "MC650183", "passportIssue": "2022-11-28", "passportExpiry": "2027-11-27", "visaNo": "DC92848/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011012276741", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30006", "name": "Mr.Soe kyaw thu เอ", "father": "U SAN AUNG", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6015801415202", "ssoHighlight": false, "taxNo": "0991026717525", "passportNo": "MG650184", "passportIssue": "2022-11-28", "passportExpiry": "2027-11-27", "visaNo": "DC92827/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011012276830", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30007", "name": "Mr.Aye min thein อิเมน", "father": "U WIN MYINT", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016104798186", "ssoHighlight": true, "taxNo": "0991026717592", "passportNo": "MG650185", "passportIssue": "2022-11-28", "passportExpiry": "2027-11-27", "visaNo": "DC92806/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971137022", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30008", "name": "Mr.Chit moe oo ใหม่", "father": "U NUYNT AUNG", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6015901675133", "ssoHighlight": false, "taxNo": "0991026718378", "passportNo": "MF838789", "passportIssue": "2022-05-12", "passportExpiry": "2027-05-11", "visaNo": "DC92842/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971137031", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30011", "name": "Mr.San l win โซ", "father": "U MYINT SOE", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016102259164", "ssoHighlight": false, "taxNo": "0991026718424", "passportNo": "MK468771", "passportIssue": "2026-05-06", "passportExpiry": "2031-05-05", "visaNo": "DC92847/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011012276759", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30021", "name": "Mr.Kyaw Myint Zin แมกซ์", "father": "U MGE OWNE", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016104798062", "ssoHighlight": true, "taxNo": "0991026718459", "passportNo": "MI622313", "passportIssue": "2024-09-16", "passportExpiry": "2029-09-15", "visaNo": "DC92803/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971137057", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30023", "name": "Mr.Khun kyi soe มิว", "father": "U TAR TAY", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016202446357", "ssoHighlight": true, "taxNo": "0991026718483", "passportNo": "MI622558", "passportIssue": "2024-09-17", "passportExpiry": "2029-09-16", "visaNo": "DC92839/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971137006", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30026", "name": "Mr.Soe Paing ซูไป่", "father": "U PHAY SHEIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016101860930", "ssoHighlight": false, "taxNo": "0991026718513", "passportNo": "MG650813", "passportIssue": "2022-11-28", "passportExpiry": "2027-11-27", "visaNo": "DC92816/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "1100652012497", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30029", "name": "Mr.Min Aung มิน", "father": "U WIN NAING", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016500897322", "ssoHighlight": false, "taxNo": "0991020182557", "passportNo": "MF545239", "passportIssue": "2022-03-18", "passportExpiry": "2027-03-17", "visaNo": "DC92838/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6641150008877", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30034", "name": "Mr.Aung htet oo ต๊ะ", "father": "U OWNE LWIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016503325460", "ssoHighlight": false, "taxNo": "0991026718696", "passportNo": "CC8971240", "passportIssue": "2025-11-16", "passportExpiry": "2029-11-15", "visaNo": "DC92841/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6651160590487", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30036", "name": "Mr.Ye min tun เย", "father": "U PYO KHIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016503325176", "ssoHighlight": false, "taxNo": "0991020310997", "passportNo": "CC8765817", "passportIssue": "2025-09-03", "passportExpiry": "2029-09-05", "visaNo": "DC92833/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6651160590490", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30038", "name": "MR.SAW TUN MYINT OO มิต", "father": "U NUYNT", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016104920461", "ssoHighlight": false, "taxNo": "0991019867924", "passportNo": "MF530905", "passportIssue": "2022-02-09", "passportExpiry": "2027-02-08", "visaNo": "DC92846/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "659110081070", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30039", "name": "MR.THET ZAW OO อู", "father": "U AUNG ZAW LIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016201416705", "ssoHighlight": false, "taxNo": "0991026723002", "passportNo": "MG714158", "passportIssue": "2022-11-11", "passportExpiry": "2027-11-10", "visaNo": "DC92813/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0010401306062", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30045", "name": "MR.MYO ZAW LIN ยู", "father": "U AYE TWIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016602518487", "ssoHighlight": false, "taxNo": "0991010937008", "passportNo": "MI077158", "passportIssue": "2023-12-13", "passportExpiry": "2028-12-12", "visaNo": "DC92834/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6671170003670", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30042", "name": "MR.WAI YAN HTET แท็ค", "father": "-", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016601371083", "ssoHighlight": false, "taxNo": "0991026723509", "passportNo": "MF597017", "passportIssue": "2022-01-07", "passportExpiry": "2027-01-06", "visaNo": "67860", "visaIssue": "2024-10-31", "visaExpiry": "2026-10-30", "wpNo": "6657300045049", "wpIssue": "2024-10-31", "wpExpiry": "2026-10-30", "remarks": "MOU ครบ 3-4 ปี"}, {"idCode": "30047", "name": "MR.THU ZIN AUNG ตู่", "father": "U BA SHAW", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016400469523", "ssoHighlight": false, "taxNo": "0991026723622", "passportNo": "CC7510377", "passportIssue": "2022-11-26", "passportExpiry": "2026-11-25", "visaNo": "DC92850/68", "visaIssue": "2025-12-24", "visaExpiry": "2026-11-25", "wpNo": "6641350001623", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30050", "name": "MR.SOE L WIN หลุ่ย", "father": "U MYO MYINT", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016300530826", "ssoHighlight": false, "taxNo": "0991026723959", "passportNo": "MI020049", "passportIssue": "2023-11-06", "passportExpiry": "2028-11-05", "visaNo": "DC92820/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6681170028833", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30054", "name": "MR.SAW EL MADU GAY แอล", "father": "U MAUNG MAUNG LOY", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6015600988655", "ssoHighlight": false, "taxNo": "0991024224254", "passportNo": "MG722911", "passportIssue": "2022-12-03", "passportExpiry": "2027-12-02", "visaNo": "DC92844/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011921052511", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30055", "name": "MR.SAW AEL KAW MUE เอก", "father": "U MAUNG MAUNG LAY", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016103066378", "ssoHighlight": false, "taxNo": "0991024223517", "passportNo": "MG722898", "passportIssue": "2022-12-03", "passportExpiry": "2027-12-02", "visaNo": "DC92810/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011921050683", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30059", "name": "MR.SAW JO HAL โอ", "father": "U MAUNG MAUNG LAY", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016102824481", "ssoHighlight": false, "taxNo": "0991024212876", "passportNo": "MG722899", "passportIssue": "2022-12-03", "passportExpiry": "2027-12-02", "visaNo": "DC92821/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011921050896", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30066", "name": "MR.ZIN KO ซินโก", "father": "U SOE WIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016601733490", "ssoHighlight": false, "taxNo": "0991022667221", "passportNo": "MI891776", "passportIssue": "2025-07-06", "passportExpiry": "2030-07-05", "visaNo": "DC92849/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6641150032078", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30069", "name": "MR.TUN MAUNG ทุน", "father": "U MAUNG", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016701342743", "ssoHighlight": false, "taxNo": "0991019474086", "passportNo": "MI488234", "passportIssue": "2024-07-04", "passportExpiry": "2029-07-03", "visaNo": "DC92805/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6681070047090", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30074", "name": "MR.MIN MIN มอส", "father": "U KHIN WIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016703195721", "ssoHighlight": false, "taxNo": "0991020108659", "passportNo": "CC8790930", "passportIssue": "2025-09-27", "passportExpiry": "2029-09-26", "visaNo": "DC92811/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0074971148655", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30076", "name": "MR.MIN CHO THU มินโซว", "father": "U AYE TIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016600277610", "ssoHighlight": false, "taxNo": "0991028591227", "passportNo": "MI033358", "passportIssue": "2023-12-01", "passportExpiry": "2028-11-30", "visaNo": "DC92808/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6651060529167", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30077", "name": "MR.AUNG ZAW TUN อังซอ", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016801801189", "ssoHighlight": false, "taxNo": "099102956780", "passportNo": "MG428335", "passportIssue": "2022-09-05", "passportExpiry": "2027-09-04", "visaNo": "T5766/69", "visaIssue": "2026-03-23", "visaExpiry": "2027-03-31", "wpNo": "0569110121671", "wpIssue": "2026-03-11", "wpExpiry": "2027-03-31", "remarks": "มติ 2/12/67"}, {"idCode": "30079", "name": "MR.ZIN KO PHYOE โกเพียว", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016801801481", "ssoHighlight": false, "taxNo": "0991029602770", "passportNo": "CA407497", "passportIssue": "2026-05-28", "passportExpiry": "2030-05-27", "visaNo": "C37150/69", "visaIssue": "2026-05-28", "visaExpiry": "2027-03-31", "wpNo": "0569110121673", "wpIssue": "2026-03-11", "wpExpiry": "2027-03-31", "remarks": "มติ 2/12/67"}, {"idCode": "30080", "name": "MR.HLA MAUNG THEIN ลาติน", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016801938923", "ssoHighlight": false, "taxNo": "0991027510657", "passportNo": "MF712386", "passportIssue": "2022-05-08", "passportExpiry": "2027-03-07", "visaNo": "T5759/69", "visaIssue": "2026-03-23", "visaExpiry": "2027-03-07", "wpNo": "0569110121669", "wpIssue": "2026-03-12", "wpExpiry": "2027-03-31", "remarks": "มติ 2/12/67"}, {"idCode": "30081", "name": "MR.MIN NAING มินนัย", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016801803106", "ssoHighlight": false, "taxNo": "0991021586937", "passportNo": "CC8790922", "passportIssue": "2025-09-27", "passportExpiry": "2029-09-26", "visaNo": "T5760/69", "visaIssue": "2026-03-23", "visaExpiry": "2027-03-31", "wpNo": "6681090180146", "wpIssue": "2026-03-12", "wpExpiry": "2027-03-31", "remarks": "มติ 2/12/67"}, {"idCode": "30082", "name": "MR.KYAW THU WI จอร์เจีย", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016801801677", "ssoHighlight": false, "taxNo": "0991029602842", "passportNo": "CA318478", "passportIssue": "2026-05-16", "passportExpiry": "2030-05-15", "visaNo": "C33354/69", "visaIssue": "2026-05-18", "visaExpiry": "2027-03-31", "wpNo": "0569110121668", "wpIssue": "2026-03-16", "wpExpiry": "2027-03-31", "remarks": "มติ 2/12/67"}, {"idCode": "30084", "name": "MR.AUNG MYO OO หมู", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016503816498", "ssoHighlight": false, "taxNo": "0991031274032", "passportNo": "MG086963", "passportIssue": "2022-07-15", "passportExpiry": "2027-07-14", "visaNo": "DC87508/68", "visaIssue": "2025-12-22", "visaExpiry": "2027-02-13", "wpNo": "6651160602564", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30085", "name": "MR.TIN YE WIN เตชิน", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016602266364", "ssoHighlight": false, "taxNo": "0991019393019", "passportNo": "CC8033558", "passportIssue": "2023-03-25", "passportExpiry": "2027-03-24", "visaNo": "16221/61", "visaIssue": "2026-01-12", "visaExpiry": "2027-02-13", "wpNo": "6651060556964", "wpIssue": "2025-11-29", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30086", "name": "MR.MYO MYINT HTAY มาย", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "", "ssoHighlight": true, "taxNo": "", "passportNo": "CA318664", "passportIssue": "2026-05-16", "passportExpiry": "2030-05-15", "visaNo": "C34132/69", "visaIssue": "2026-05-19", "visaExpiry": "2027-03-31", "wpNo": "0569110121679", "wpIssue": "2026-03-11", "wpExpiry": "2027-03-31", "remarks": "มติ 2/12/67"}, {"idCode": "30087", "name": "MR.CHIT MIN LU ชิดมิน", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6015501371617", "ssoHighlight": false, "taxNo": "0991027510657", "passportNo": "MG319165", "passportIssue": "2022-09-23", "passportExpiry": "2027-09-22", "visaNo": "46352/69", "visaIssue": "2026-01-28", "visaExpiry": "2027-02-13", "wpNo": "0010401305961", "wpIssue": "2025-11-29", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30088", "name": "MR.WAI PHYO OO เวย์", "father": "", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "", "ssoHighlight": true, "taxNo": "", "passportNo": "MF929386", "passportIssue": "2022-05-17", "passportExpiry": "2027-05-16", "visaNo": "", "visaIssue": "", "visaExpiry": "", "wpNo": "0569110090978", "wpIssue": "2026-03-31", "wpExpiry": "2027-03-31", "remarks": "มติ 2/12/67"}, {"idCode": "30009", "name": "Mr.Soe thu ซูใหญ่", "father": "U AUNG SOE", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016002455239", "ssoHighlight": false, "taxNo": "0991026724807", "passportNo": "MI351694", "passportIssue": "2024-05-15", "passportExpiry": "2029-05-14", "visaNo": "DC92822/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971147800", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30012", "name": "Mr.Ba nyar aye ยาว", "father": "U NYA MYAUNG", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016104797856", "ssoHighlight": false, "taxNo": "0991026724858", "passportNo": "MI622567", "passportIssue": "2024-09-17", "passportExpiry": "2029-09-16", "visaNo": "DC92835/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971137049", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30015", "name": "Mr.Win thet aung วิน", "father": "U TUN SHIN / U YUN SHIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016002455409", "ssoHighlight": false, "taxNo": "0991026724891", "passportNo": "MK468728", "passportIssue": "2026-05-06", "passportExpiry": "2031-05-05", "visaNo": "DC92819/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971134732", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30013", "name": "Mr.To Poungmalaitong ต้อ", "father": "-", "mother": "", "nationality": "Lao", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016100797347", "ssoHighlight": false, "taxNo": "0991026724955", "passportNo": "P3374581", "passportIssue": "2025-07-28", "passportExpiry": "2035-07-27", "visaNo": "F1275791", "visaIssue": "2025-02-28", "visaExpiry": "2027-02-26", "wpNo": "1100680000556", "wpIssue": "2025-02-27", "wpExpiry": "2027-02-27", "remarks": "MOU ครบ 1-2 ปี"}, {"idCode": "30018", "name": "Mr.Chit lwin oo ชิต", "father": "U PA OO", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016700205891", "ssoHighlight": false, "taxNo": "0991026724971", "passportNo": "MG650180", "passportIssue": "2022-11-28", "passportExpiry": "2027-11-27", "visaNo": "DC92814/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0010191397989", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30027", "name": "Mr.Saw Tun Min OO โจ", "father": "U TUN TUN OO", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016101857432", "ssoHighlight": false, "taxNo": "0991026725030", "passportNo": "MG711016", "passportIssue": "2022-12-19", "passportExpiry": "2027-12-18", "visaNo": "DC92836/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "1100652012498", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30033", "name": "Mr.Htut htut aung อาว", "father": "U BANAYAR AYE", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016503325079", "ssoHighlight": false, "taxNo": "0991026725251", "passportNo": "CC7864870", "passportIssue": "2023-02-22", "passportExpiry": "2027-02-21", "visaNo": "DC92829/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6651160590489", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30048", "name": "MRS.EI EI SAN รุ้ง", "father": "U SAN THEIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 1", "ssoNo": "6016602518339", "ssoHighlight": false, "taxNo": "0991026723819", "passportNo": "MI077027", "passportIssue": "2023-12-13", "passportExpiry": "2028-12-13", "visaNo": "DC92809/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6671170006621", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30053", "name": "MR.ZAW MYO WIN ซัน", "father": "U TUN WIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016602518720", "ssoHighlight": false, "taxNo": "0991026725315", "passportNo": "CC8033586", "passportIssue": "2023-05-25", "passportExpiry": "2027-05-24", "visaNo": "DC92812/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6651060555415", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30057", "name": "Mr.TUN TUN WIN ธง", "father": "U KAN MYINT", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016601733210", "ssoHighlight": false, "taxNo": "0991020249945", "passportNo": "CC8950822", "passportIssue": "2025-10-10", "passportExpiry": "2029-10-09", "visaNo": "DC92832/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6641150031921", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30065", "name": "Mr.Aung Kyaw Phy จอ", "father": "U SAN KYI", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016603429739", "ssoHighlight": false, "taxNo": "0991026728632", "passportNo": "MG950508", "passportIssue": "2023-01-23", "passportExpiry": "2028-01-22", "visaNo": "DC92830/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6651160602570", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30070", "name": "MISS THIN GYAN MOE ฝน", "father": "U SHWE KHIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "6016702089871", "ssoHighlight": false, "taxNo": "0991027336789", "passportNo": "MG650182", "passportIssue": "2022-11-28", "passportExpiry": "2027-11-27", "visaNo": "DC92831/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "6641350018204", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30091", "name": "MR.AUNG MYO OO ขาว", "father": "U SHWE KHIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายผลิต 2", "ssoNo": "", "ssoHighlight": true, "taxNo": "", "passportNo": "MG477829", "passportIssue": "2022-11-05", "passportExpiry": "2027-11-04", "visaNo": "7188/69", "visaIssue": "2026-01-19", "visaExpiry": "2027-02-13", "wpNo": "0569970015582", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30014", "name": "Mr.Aung naing hto นาย", "father": "U CHIT TUN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายซ่อมบำรุง", "ssoNo": "6016201878326", "ssoHighlight": false, "taxNo": "0991026726478", "passportNo": "MH090929", "passportIssue": "2023-03-03", "passportExpiry": "2028-03-02", "visaNo": "DC92843/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0011971137014", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30049", "name": "Mr.Khamsing Phommavongsa คำสิงห์", "father": "-", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายสโตร์", "ssoNo": "6016200582890", "ssoHighlight": false, "taxNo": "0991026728373", "passportNo": "P3336953", "passportIssue": "2025-06-09", "passportExpiry": "2035-06-08", "visaNo": "779/69", "visaIssue": "2026-01-15", "visaExpiry": "2028-02-28", "wpNo": "0769110000416", "wpIssue": "2026-02-28", "wpExpiry": "2028-02-28", "remarks": "MOU นำเข้าใหม่ 2 ปีแรก"}, {"idCode": "30090", "name": "MISS MOE THAZIN อะตอม", "father": "-", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายสโตร์", "ssoNo": "", "ssoHighlight": true, "taxNo": "", "passportNo": "CC8526834", "passportIssue": "2024-05-07", "passportExpiry": "2028-05-06", "visaNo": "4082/69", "visaIssue": "2026-04-10", "visaExpiry": "2026-12-10", "wpNo": "", "wpIssue": "2026-03-11", "wpExpiry": "2026-12-11", "remarks": "มติ 11/11/68"}, {"idCode": "30062", "name": "Mr.Maung san แซน", "father": "U AUNG", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายจัดส่ง", "ssoNo": "6016203298939", "ssoHighlight": false, "taxNo": "0991019550912", "passportNo": "MF837319", "passportIssue": "2022-05-21", "passportExpiry": "2027-05-20", "visaNo": "DC92818/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "0010401305741", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30063", "name": "Mr.Aung Nay Lin ลิน", "father": "U MG MG WIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายจัดส่ง", "ssoNo": "6016603429674", "ssoHighlight": false, "taxNo": "0991024419284", "passportNo": "CC8823167", "passportIssue": "2025-10-10", "passportExpiry": "2029-10-09", "visaNo": "DC92807/68", "visaIssue": "2025-12-24", "visaExpiry": "2027-02-13", "wpNo": "1007652005608", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30083", "name": "Mr.ZIN WIN PAING วิว", "father": "U AUNG", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายจัดส่ง", "ssoNo": "6016802769271", "ssoHighlight": false, "taxNo": "0991029956539", "passportNo": "MF761045", "passportIssue": "2022-03-30", "passportExpiry": "2027-03-29", "visaNo": "L1138/69", "visaIssue": "2026-02-24", "visaExpiry": "2026-12-11", "wpNo": "6911000085935", "wpIssue": "2026-02-12", "wpExpiry": "2026-12-11", "remarks": "มติ 11/11/68"}, {"idCode": "30089", "name": "Mr.KYAW SAN AYE เอ้", "father": "U MG MG WIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายจัดส่ง", "ssoNo": "", "ssoHighlight": true, "taxNo": "", "passportNo": "CC8663321", "passportIssue": "2024-05-29", "passportExpiry": "2028-05-28", "visaNo": "A22074", "visaIssue": "2026-01-20", "visaExpiry": "2027-02-13", "wpNo": "6687470004919", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30092", "name": "Mr.AUNG KYAW HEIN จอฮิน", "father": "U AUNG", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายจัดส่ง", "ssoNo": "6016802769271", "ssoHighlight": false, "taxNo": "0991026215911", "passportNo": "CA076949", "passportIssue": "2025-12-07", "passportExpiry": "2029-12-06", "visaNo": "16226/69", "visaIssue": "2026-01-12", "visaExpiry": "2027-02-13", "wpNo": "2506070620647", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30094", "name": "Mr.Htet Yarzar Oo ทราย", "father": "U MG MG WIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายจัดส่ง", "ssoNo": "6016903187714", "ssoHighlight": false, "taxNo": "0991028650479", "passportNo": "MI357184", "passportIssue": "2024-05-30", "passportExpiry": "2029-05-29", "visaNo": "151660/68", "visaIssue": "2025-12-09", "visaExpiry": "2027-02-13", "wpNo": "2506020610125", "wpIssue": "2025-02-13", "wpExpiry": "2027-02-13", "remarks": "มติ 24/9/67"}, {"idCode": "30095", "name": "Mr.Aung myint myat มัท", "father": "U MG MG WIN", "mother": "", "nationality": "Myanmar", "position": "Operation Worker", "department": "ฝ่ายจัดส่ง", "ssoNo": "", "ssoHighlight": true, "taxNo": "0991032584221", "passportNo": "CC8460891", "passportIssue": "2024-04-12", "passportExpiry": "2028-04-11", "visaNo": "N6340/69", "visaIssue": "2026-04-27", "visaExpiry": "2026-12-11", "wpNo": "0569110016398", "wpIssue": "2026-02-02", "wpExpiry": "2026-12-11", "remarks": "มติ 11/11/68"}];
+
+    let employees = [];
+    let compactMode = false;
+
+    function getTodayMidnight() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function parseISODate(isoStr) {
+      if (!isoStr) return null;
+      const parts = isoStr.split('-');
+      if (parts.length !== 3) return null;
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10) - 1;
+      const d = parseInt(parts[2], 10);
+      const dt = new Date(y, m, d);
+      return isNaN(dt.getTime()) ? null : dt;
+    }
+
+    function formatDisplayDate(isoStr) {
+      if (!isoStr) return '-';
+      const parts = isoStr.split('-');
+      if (parts.length !== 3) return isoStr;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function getDaysDiff(isoStr) {
+      const target = parseISODate(isoStr);
+      if (!target) return null;
+      const today = getTodayMidnight();
+      const diffMs = target.getTime() - today.getTime();
+      return Math.round(diffMs / (1000 * 60 * 60 * 24));
+    }
+
+    function getThreshold() {
+      return parseInt(document.getElementById('thresholdSelect').value, 10) || 90;
+    }
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            employees = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      employees = JSON.parse(JSON.stringify(DEFAULT_GCS_EMPLOYEES));
+      saveData();
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(employees));
+    }
+
+    function resetToGCSDefault() {
+      if (confirm('ยืนยันการรีเซ็ตข้อมูลกลับเป็นรายชื่อพนักงาน GCS ต้นฉบับทั้ง 60 คนหรือไม่?')) {
+        employees = JSON.parse(JSON.stringify(DEFAULT_GCS_EMPLOYEES));
+        saveData();
+        renderAll();
+      }
+    }
+
+    function evaluateEmployeeStatus(emp, threshold) {
+      const docs = [
+        { type: 'Passport', expiry: emp.passportExpiry, days: getDaysDiff(emp.passportExpiry) },
+        { type: 'VISA', expiry: emp.visaExpiry, days: getDaysDiff(emp.visaExpiry) },
+        { type: 'Work Permit', expiry: emp.wpExpiry, days: getDaysDiff(emp.wpExpiry) }
+      ];
+
+      let hasExpired = false;
+      let hasWarning = false;
+      const alerts = [];
+
+      docs.forEach(d => {
+        if (d.days === null) return;
+        if (d.days < 0) {
+          hasExpired = true;
+          alerts.push({ ...d, status: 'expired' });
+        } else if (d.days <= threshold) {
+          hasWarning = true;
+          alerts.push({ ...d, status: 'warning' });
+        }
+      });
+
+      let overall = 'ok';
+      if (hasExpired) overall = 'expired';
+      else if (hasWarning) overall = 'warning';
+
+      return { overall, alerts };
+    }
+
+    function renderExpiryCell(isoStr, threshold) {
+      if (!isoStr) {
+        return `<td class="text-center text-slate-400">-</td>`;
+      }
+      const days = getDaysDiff(isoStr);
+      const formatted = formatDisplayDate(isoStr);
+      if (days === null) {
+        return `<td class="text-center">${formatted}</td>`;
+      }
+      if (days < 0) {
+        return `<td class="text-center bg-red-100 text-red-900 font-bold">
+          <div>${formatted}</div>
+          <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-red-600 text-white text-[10px]">หมดอายุ ${Math.abs(days)} วัน</span>
+        </td>`;
+      }
+      if (days <= 30) {
+        return `<td class="text-center bg-orange-100 text-orange-950 font-bold">
+          <div>${formatted}</div>
+          <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-orange-600 text-white text-[10px]">เหลือ ${days} วัน</span>
+        </td>`;
+      }
+      if (days <= threshold) {
+        return `<td class="text-center bg-amber-100 text-amber-950 font-semibold">
+          <div>${formatted}</div>
+          <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 text-[10px] font-bold">เหลือ ${days} วัน</span>
+        </td>`;
+      }
+      return `<td class="text-center text-slate-800">
+        <div>${formatted}</div>
+        <span class="text-[10px] text-emerald-700 font-medium">(${days} วัน)</span>
+      </td>`;
+    }
+
+    function setStatusFilter(status) {
+      document.getElementById('statusFilter').value = status;
+      renderTable();
+    }
+
+    function toggleCompactMode() {
+      compactMode = !compactMode;
+      const extras = document.querySelectorAll('.col-extra');
+      extras.forEach(el => {
+        el.style.display = compactMode ? 'none' : '';
+      });
+      document.getElementById('compactBtn').textContent = compactMode
+        ? 'มุมมอง: แบบกระชับ (ซ่อนคอลัมน์รอง)'
+        : 'มุมมอง: ตารางเต็มรูปแบบ';
+    }
+
+    function renderAll() {
+      const today = getTodayMidnight();
+      document.getElementById('todayDisplay').textContent = today.toLocaleDateString('th-TH', {
+        year: 'numeric', month: 'long', day: 'numeric'
+      });
+
+      const threshold = getThreshold();
+      document.getElementById('cardThresholdLabel').textContent = threshold;
+      document.getElementById('modalThresholdText').textContent = threshold;
+
+      let expiredCount = 0;
+      let warningCount = 0;
+      let okCount = 0;
+      const allAlerts = [];
+
+      employees.forEach((emp, idx) => {
+        const evalRes = evaluateEmployeeStatus(emp, threshold);
+        if (evalRes.overall === 'expired') expiredCount++;
+        else if (evalRes.overall === 'warning') warningCount++;
+        else okCount++;
+
+        evalRes.alerts.forEach(a => {
+          allAlerts.push({
+            empIndex: idx,
+            idCode: emp.idCode,
+            name: emp.name,
+            department: emp.department,
+            remarks: emp.remarks,
+            docType: a.type,
+            expiry: a.expiry,
+            days: a.days,
+            status: a.status
+          });
+        });
+      });
+
+      allAlerts.sort((a, b) => a.days - b.days);
+
+      document.getElementById('statTotal').textContent = employees.length;
+      document.getElementById('statExpired').textContent = expiredCount;
+      document.getElementById('statWarning').textContent = warningCount;
+      document.getElementById('statOk').textContent = okCount;
+      document.getElementById('notifBadge').textContent = allAlerts.length;
+
+      // Update Banner
+      const banner = document.getElementById('urgentBanner');
+      if (expiredCount > 0 || warningCount > 0) {
+        banner.classList.remove('hidden');
+        document.getElementById('bannerTitle').textContent =
+          `แจ้งเตือนด่วน: พบพนักงานที่เอกสารหมดอายุแล้ว ${expiredCount} คน และใกล้หมดอายุภายใน ${threshold} วัน อีก ${warningCount} คน`;
+        const top3 = allAlerts.slice(0, 3).map(a =>
+          `${a.idCode} (${a.name}) - ${a.docType} ${a.days < 0 ? 'หมดอายุแล้ว ' + Math.abs(a.days) + ' วัน' : 'เหลือ ' + a.days + ' วัน'}`
+        ).join(' • ');
+        document.getElementById('bannerDesc').textContent = top3;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // Populate Notification Modal
+      const notifContainer = document.getElementById('notifListContainer');
+      if (allAlerts.length === 0) {
+        notifContainer.innerHTML = `<div class="text-center py-8 text-slate-500 font-medium">ไม่มีเอกสารที่หมดอายุหรือใกล้หมดอายุในเกณฑ์ ${threshold} วัน</div>`;
+      } else {
+        notifContainer.innerHTML = allAlerts.map(a => {
+          const isExp = a.status === 'expired';
+          return `<div class="bg-white p-3 rounded-xl border ${isExp ? 'border-red-300' : 'border-amber-300'} flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <div class="flex items-center gap-3">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${isExp ? 'bg-red-600 text-white' : 'bg-amber-500 text-slate-950'}">
+                ${isExp ? 'หมดอายุ ' + Math.abs(a.days) + ' วัน' : 'เหลือ ' + a.days + ' วัน'}
+              </span>
+              <div>
+                <div class="font-bold text-slate-900 text-sm">${a.idCode} — ${a.name} <span class="text-xs font-normal text-slate-500">(${a.department})</span></div>
+                <div class="text-xs text-slate-600">เอกสาร: <strong>${a.docType}</strong> • วันหมดอายุ: <strong>${formatDisplayDate(a.expiry)}</strong> ${a.remarks ? '• ' + a.remarks : ''}</div>
+              </div>
+            </div>
+            <button onclick="toggleNotifModal(); openEmployeeModal(${a.empIndex})" class="bg-slate-900 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+              อัปเดต / ต่ออายุ
+            </button>
+          </div>`;
+        }).join('');
+      }
+
+      renderTable();
+    }
+
+    function renderTable() {
+      const threshold = getThreshold();
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      const dept = document.getElementById('deptFilter').value;
+      const remark = document.getElementById('remarkFilter').value;
+      const status = document.getElementById('statusFilter').value;
+
+      // Highlight active card
+      ['all', 'expired', 'warning', 'ok'].forEach(k => {
+        const el = document.getElementById('card-' + k);
+        if (!el) return;
+        if (status === k || (status === 'urgent' && (k === 'expired' || k === 'warning'))) {
+          el.classList.add('ring-2', 'ring-slate-800');
+        } else {
+          el.classList.remove('ring-2', 'ring-slate-800');
+        }
+      });
+
+      const filtered = employees
+        .map((emp, originalIndex) => ({ emp, originalIndex, evalRes: evaluateEmployeeStatus(emp, threshold) }))
+        .filter(({ emp, evalRes }) => {
+          if (dept !== 'all' && emp.department !== dept) return false;
+          if (remark !== 'all' && !(emp.remarks || '').includes(remark)) return false;
+          if (status === 'urgent' && evalRes.overall === 'ok') return false;
+          if (status !== 'all' && status !== 'urgent' && evalRes.overall !== status) return false;
+          if (search) {
+            const hay = [
+              emp.idCode, emp.name, emp.father, emp.nationality, emp.department,
+              emp.ssoNo, emp.taxNo, emp.passportNo, emp.visaNo, emp.wpNo, emp.remarks
+            ].join(' ').toLowerCase();
+            if (!hay.includes(search)) return false;
+          }
+          return true;
+        });
+
+      document.getElementById('showingCount').textContent = filtered.length;
+      document.getElementById('totalCountText').textContent = employees.length;
+
+      const tbody = document.getElementById('tableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="20" class="text-center py-8 text-slate-500 font-medium">ไม่พบข้อมูลพนักงานตามเงื่อนไขที่ค้นหา</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(({ emp, originalIndex }, idx) => {
+        const ssoClass = emp.ssoHighlight ? 'sso-highlight font-semibold' : '';
+        return `<tr class="hover:bg-slate-50 transition-colors bg-white">
+          <td class="text-center font-semibold sticky-col-1">${idx + 1}</td>
+          <td class="text-center font-bold text-slate-900 sticky-col-2">${emp.idCode || '-'}</td>
+          <td class="font-semibold text-slate-900 sticky-col-3">${emp.name || '-'}</td>
+          <td class="text-slate-700 col-extra">${emp.father || '-'}</td>
+          <td class="text-center">${emp.nationality || '-'}</td>
+          <td class="text-center col-extra">${emp.position || '-'}</td>
+          <td class="text-center font-medium">${emp.department || '-'}</td>
+          <td class="text-center col-extra ${ssoClass}">${emp.ssoNo || '-'}</td>
+          <td class="text-center col-extra">${emp.taxNo || '-'}</td>
+          <td class="text-center font-semibold">${emp.passportNo || '-'}</td>
+          <td class="text-center col-extra">${formatDisplayDate(emp.passportIssue)}</td>
+          ${renderExpiryCell(emp.passportExpiry, threshold)}
+          <td class="text-center font-semibold">${emp.visaNo || '-'}</td>
+          <td class="text-center col-extra">${formatDisplayDate(emp.visaIssue)}</td>
+          ${renderExpiryCell(emp.visaExpiry, threshold)}
+          <td class="text-center font-semibold">${emp.wpNo || '-'}</td>
+          <td class="text-center col-extra">${formatDisplayDate(emp.wpIssue)}</td>
+          ${renderExpiryCell(emp.wpExpiry, threshold)}
+          <td class="text-center text-xs font-medium text-slate-700">${emp.remarks || '-'}</td>
+          <td class="text-center no-print">
+            <div class="inline-flex items-center gap-1">
+              <button onclick="openEmployeeModal(${originalIndex})" class="bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-1 rounded text-xs font-bold">แก้ไข</button>
+              <button onclick="deleteEmployee(${originalIndex})" class="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded text-xs font-bold">ลบ</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      if (compactMode) {
+        document.querySelectorAll('.col-extra').forEach(el => el.style.display = 'none');
+      }
+    }
+
+    function toggleNotifModal() {
+      const modal = document.getElementById('notifModal');
+      modal.classList.toggle('hidden');
+      modal.classList.toggle('flex');
+    }
+
+    function openEmployeeModal(index = -1) {
+      const modal = document.getElementById('empModal');
+      document.getElementById('editIndex').value = index;
+
+      if (index >= 0 && employees[index]) {
+        const e = employees[index];
+        document.getElementById('empModalTitle').textContent = `แก้ไข / ต่ออายุเอกสาร: ${e.idCode} — ${e.name}`;
+        document.getElementById('f_idCode').value = e.idCode || '';
+        document.getElementById('f_name').value = e.name || '';
+        document.getElementById('f_father').value = e.father || '';
+        document.getElementById('f_nationality').value = e.nationality || 'Myanmar';
+        document.getElementById('f_department').value = e.department || 'ฝ่ายผลิต 1';
+        document.getElementById('f_position').value = e.position || 'Operation Worker';
+        document.getElementById('f_ssoNo').value = e.ssoNo || '';
+        document.getElementById('f_taxNo').value = e.taxNo || '';
+        document.getElementById('f_remarks').value = e.remarks || '';
+        document.getElementById('f_ssoHighlight').checked = !!e.ssoHighlight;
+
+        document.getElementById('f_passportNo').value = e.passportNo || '';
+        document.getElementById('f_passportIssue').value = e.passportIssue || '';
+        document.getElementById('f_passportExpiry').value = e.passportExpiry || '';
+
+        document.getElementById('f_visaNo').value = e.visaNo || '';
+        document.getElementById('f_visaIssue').value = e.visaIssue || '';
+        document.getElementById('f_visaExpiry').value = e.visaExpiry || '';
+
+        document.getElementById('f_wpNo').value = e.wpNo || '';
+        document.getElementById('f_wpIssue').value = e.wpIssue || '';
+        document.getElementById('f_wpExpiry').value = e.wpExpiry || '';
+      } else {
+        document.getElementById('empModalTitle').textContent = 'เพิ่มข้อมูลพนักงานใหม่';
+        document.getElementById('empForm').reset();
+        document.getElementById('f_position').value = 'Operation Worker';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEmployeeModal() {
+      const modal = document.getElementById('empModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function extendExpiry(inputId, years) {
+      const input = document.getElementById(inputId);
+      const base = parseISODate(input.value) || getTodayMidnight();
+      const next = new Date(base.getFullYear() + years, base.getMonth(), base.getDate());
+      const y = next.getFullYear();
+      const m = String(next.getMonth() + 1).padStart(2, '0');
+      const d = String(next.getDate()).padStart(2, '0');
+      input.value = `${y}-${m}-${d}`;
+    }
+
+    function saveEmployee(e) {
+      e.preventDefault();
+      const idx = parseInt(document.getElementById('editIndex').value, 10);
+      const record = {
+        idCode: document.getElementById('f_idCode').value.trim(),
+        name: document.getElementById('f_name').value.trim(),
+        father: document.getElementById('f_father').value.trim(),
+        mother: '',
+        nationality: document.getElementById('f_nationality').value,
+        position: document.getElementById('f_position').value.trim(),
+        department: document.getElementById('f_department').value,
+        ssoNo: document.getElementById('f_ssoNo').value.trim(),
+        ssoHighlight: document.getElementById('f_ssoHighlight').checked,
+        taxNo: document.getElementById('f_taxNo').value.trim(),
+        passportNo: document.getElementById('f_passportNo').value.trim(),
+        passportIssue: document.getElementById('f_passportIssue').value,
+        passportExpiry: document.getElementById('f_passportExpiry').value,
+        visaNo: document.getElementById('f_visaNo').value.trim(),
+        visaIssue: document.getElementById('f_visaIssue').value,
+        visaExpiry: document.getElementById('f_visaExpiry').value,
+        wpNo: document.getElementById('f_wpNo').value.trim(),
+        wpIssue: document.getElementById('f_wpIssue').value,
+        wpExpiry: document.getElementById('f_wpExpiry').value,
+        remarks: document.getElementById('f_remarks').value.trim()
+      };
+
+      if (idx >= 0) {
+        employees[idx] = record;
+      } else {
+        employees.push(record);
+      }
+      saveData();
+      closeEmployeeModal();
+      renderAll();
+    }
+
+    function deleteEmployee(idx) {
+      const emp = employees[idx];
+      if (!emp) return;
+      if (confirm(`ต้องการลบข้อมูลพนักงาน ${emp.idCode} (${emp.name}) ออกจากระบบหรือไม่?`)) {
+        employees.splice(idx, 1);
+        saveData();
+        renderAll();
+      }
+    }
+
+    function normalizeImportedDate(val) {
+      if (!val) return '';
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        let y = val.getFullYear();
+        if (y > 2400) y -= 543;
+        return `${y}-${String(val.getMonth()+1).padStart(2,'0')}-${String(val.getDate()).padStart(2,'0')}`;
+      }
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        let y = parseInt(s.slice(0,4), 10);
+        if (y > 2400) y -= 543;
+        return `${y}${s.slice(4)}`;
+      }
+      const m = s.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})$/);
+      if (m) {
+        let y = parseInt(m[3], 10);
+        if (y > 2400) y -= 543;
+        return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+      }
+      return '';
+    }
+
+    function handleExcelImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+          const sheetName = workbook.SheetNames.includes('ต่างด้าวUpdate 28.01.23')
+            ? 'ต่างด้าวUpdate 28.01.23'
+            : workbook.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '' });
+
+          const imported = [];
+          for (let r = 0; r < rows.length; r++) {
+            const row = rows[r];
+            const idCode = String(row[2] || row[1] || '').trim();
+            const name = String(row[3] || row[2] || '').replace(/\n/g, ' ').trim();
+            if (/^3\d{4}$/.test(idCode) && name) {
+              imported.push({
+                idCode: idCode,
+                name: name,
+                father: String(row[4] || '').trim(),
+                mother: String(row[5] || '').trim(),
+                nationality: String(row[6] || 'Myanmar').trim(),
+                position: String(row[7] || 'Operation Worker').trim(),
+                department: String(row[8] || 'ฝ่ายผลิต 1').trim(),
+                ssoNo: String(row[9] || '').trim(),
+                ssoHighlight: !String(row[9] || '').trim(),
+                taxNo: String(row[10] || '').trim(),
+                passportNo: String(row[11] || '').trim(),
+                passportIssue: normalizeImportedDate(row[12]),
+                passportExpiry: normalizeImportedDate(row[13]),
+                visaNo: String(row[15] || '').trim(),
+                visaIssue: normalizeImportedDate(row[16]),
+                visaExpiry: normalizeImportedDate(row[17]),
+                wpNo: String(row[19] || '').trim(),
+                wpIssue: normalizeImportedDate(row[20]),
+                wpExpiry: normalizeImportedDate(row[21]),
+                remarks: String(row[23] || '').trim()
+              });
+            }
+          }
+
+          if (imported.length === 0) {
+            alert('ไม่พบข้อมูลพนักงานในไฟล์ที่เลือก กรุณาตรวจสอบรูปแบบคอลัมน์');
+            return;
+          }
+
+          if (confirm(`พบข้อมูลพนักงานจำนวน ${imported.length} รายการ ต้องการนำเข้าแทนที่ข้อมูลปัจจุบันหรือไม่?`)) {
+            employees = imported;
+            saveData();
+            renderAll();
+            alert('นำเข้าข้อมูลสำเร็จเรียบร้อยแล้ว!');
+          }
+        } catch (err) {
+          alert('เกิดข้อผิดพลาดในการอ่านไฟล์: ' + err.message);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportToExcel() {
+      const threshold = getThreshold();
+      const wsData = [
+        ['VISA / WORK PERMIT Employees (Daily) GCS'],
+        ['(Total)', 'ID Code.', 'Name - Surname', 'Father Name', 'Nationality', 'Position', 'Department', 'SSO no.', 'TAX no.',
+         'Passport no.', 'Passport Issue', 'Passport Expiry', 'สถานะ Passport',
+         'VISA no.', 'VISA Issue', 'VISA Expiry', 'สถานะ VISA',
+         'Work Permit no.', 'WP Issue', 'WP Expiry', 'สถานะ WP', 'Remarks']
+      ];
+
+      const getStatusLabel = (iso) => {
+        const d = getDaysDiff(iso);
+        if (d === null) return '-';
+        if (d < 0) return `หมดอายุแล้ว ${Math.abs(d)} วัน`;
+        if (d <= threshold) return `ใกล้หมดอายุ (เหลือ ${d} วัน)`;
+        return `ปกติ (เหลือ ${d} วัน)`;
+      };
+
+      employees.forEach((e, idx) => {
+        wsData.push([
+          idx + 1, e.idCode, e.name, e.father, e.nationality, e.position, e.department, e.ssoNo, e.taxNo,
+          e.passportNo, formatDisplayDate(e.passportIssue), formatDisplayDate(e.passportExpiry), getStatusLabel(e.passportExpiry),
+          e.visaNo, formatDisplayDate(e.visaIssue), formatDisplayDate(e.visaExpiry), getStatusLabel(e.visaExpiry),
+          e.wpNo, formatDisplayDate(e.wpIssue), formatDisplayDate(e.wpExpiry), getStatusLabel(e.wpExpiry), e.remarks
+        ]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+      XLSX.utils.book_append_sheet(wb, ws, 'Employees GCS');
+      const todayStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `GCS_Employees_Doc_Tracker_${todayStr}.xlsx`);
+    }
+
+    document.getElementById('thresholdSelect').addEventListener('change', renderAll);
+
+    loadData();
+    renderAll();
+  </script>
+</body>
+</html>
